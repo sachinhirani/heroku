@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>India Trading — Invoice Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --accent: #4f8ef7;
+    --accent2: #6ee7b7;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #2d3148;
+    --radius: 12px;
+    --strong: #ef4444;
+    --good: #f59e0b;
+    --positive: #22c55e;
+    --monitor: #f97316;
+    --opportunity: #3b82f6;
+    --stable: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #1a1d27 0%, #0f1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+  .badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 0.78rem; color: var(--muted); }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 32px 48px; }
+
+  /* KPI Cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    position: relative; overflow: hidden;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .kpi-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+  .kpi-value.green { color: var(--accent2); }
+  .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+
+  /* Section layout */
+  .section-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+  .grid-3-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .card-title { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  /* Controls */
+  .chart-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .ctrl-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 6px; padding: 5px 12px; font-size: 0.78rem;
+    cursor: pointer; transition: all .15s;
+  }
+  .ctrl-btn:hover, .ctrl-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  select.ctrl-select {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 6px; padding: 6px 10px; font-size: 0.82rem;
+    cursor: pointer; outline: none;
+  }
+  select.ctrl-select:focus { border-color: var(--accent); }
+
+  /* Negotiation table */
+  .neg-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .filter-label { font-size: 0.75rem; color: var(--muted); }
+  .neg-badge {
+    border-radius: 4px; padding: 3px 10px; font-size: 0.72rem; font-weight: 600;
+    cursor: pointer; border: 1px solid transparent; transition: all .15s; opacity: 0.7;
+  }
+  .neg-badge:hover, .neg-badge.active { opacity: 1; }
+  .neg-badge.strong { background: rgba(239,68,68,.15); color: #ef4444; border-color: #ef4444; }
+  .neg-badge.good { background: rgba(245,158,11,.15); color: #f59e0b; border-color: #f59e0b; }
+  .neg-badge.positive { background: rgba(34,197,94,.15); color: #22c55e; border-color: #22c55e; }
+  .neg-badge.monitor { background: rgba(249,115,22,.15); color: #f97316; border-color: #f97316; }
+  .neg-badge.opportunity { background: rgba(59,130,246,.15); color: #3b82f6; border-color: #3b82f6; }
+  .neg-badge.stable { background: rgba(100,116,139,.15); color: #94a3b8; border-color: #64748b; }
+
+  .neg-search {
+    margin-left: auto; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 0.8rem; outline: none; width: 200px;
+  }
+  .neg-search:focus { border-color: var(--accent); }
+  .neg-search::placeholder { color: var(--muted); }
+
+  .neg-table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  thead th {
+    background: var(--surface2); color: var(--muted); text-align: left;
+    padding: 10px 12px; position: sticky; top: 0; z-index: 1;
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  thead th:hover { color: var(--text); }
+  thead th .sort-icon { margin-left: 4px; opacity: 0.5; }
+  thead th.sorted .sort-icon { opacity: 1; color: var(--accent); }
+  tbody tr { border-bottom: 1px solid rgba(45,49,72,.6); transition: background .1s; }
+  tbody tr:hover { background: rgba(79,142,247,.06); }
+  tbody td { padding: 10px 12px; vertical-align: top; }
+  td.prod-name { font-weight: 500; color: var(--text); max-width: 200px; }
+  td.rec { max-width: 280px; font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+  td .pill {
+    display: inline-block; border-radius: 3px; padding: 1px 7px; font-size: 0.68rem; font-weight: 700; margin-bottom: 4px;
+  }
+  td .pill.strong { background: rgba(239,68,68,.2); color: #ef4444; }
+  td .pill.good { background: rgba(245,158,11,.2); color: #f59e0b; }
+  td .pill.positive { background: rgba(34,197,94,.2); color: #22c55e; }
+  td .pill.monitor { background: rgba(249,115,22,.2); color: #f97316; }
+  td .pill.opportunity { background: rgba(59,130,246,.2); color: #3b82f6; }
+  td .pill.stable { background: rgba(100,116,139,.2); color: #94a3b8; }
+
+  .delta-pos { color: var(--positive); font-weight: 600; }
+  .delta-neg { color: var(--danger); font-weight: 600; }
+  .delta-neutral { color: var(--muted); }
+
+  .no-results { text-align: center; color: var(--muted); padding: 32px; }
+
+  /* Plotly overrides */
+  .plotly-chart { width: 100%; }
+  .js-plotly-plot .plotly .modebar { background: transparent !important; }
+  .js-plotly-plot .plotly .modebar-btn path { fill: var(--muted) !important; }
+
+  @media (max-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3-1 { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>India Trading <span>Invoice Dashboard</span></h1>
+    <p>Supplier performance analysis &amp; negotiation insights</p>
+  </div>
+  <span class="badge" id="date-range-badge">Loading…</span>
+</header>
+
+<main>
+
+  <!-- KPI Row -->
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Spend</div>
+      <div class="kpi-value green" id="kpi-spend">—</div>
+      <div class="kpi-sub">All invoices, all products</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Unique Products</div>
+      <div class="kpi-value" id="kpi-products">—</div>
+      <div class="kpi-sub">SKUs in portfolio</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Invoices</div>
+      <div class="kpi-value" id="kpi-invoices">—</div>
+      <div class="kpi-sub">Purchase orders processed</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Monthly Spend</div>
+      <div class="kpi-value" id="kpi-avg">—</div>
+      <div class="kpi-sub">Across analysis period</div>
+    </div>
+  </div>
+
+  <!-- Row 1: Monthly Spend + Category Pie -->
+  <div class="grid-3-1">
+    <div class="card">
+      <div class="card-title">Monthly Spend (€)</div>
+      <div id="chart-monthly" class="plotly-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Spend by Category</div>
+      <div id="chart-category" class="plotly-chart"></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Top 20 Products -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="card-title">Top 20 Products by Total Spend (€)</div>
+    <div id="chart-top-products" class="plotly-chart"></div>
+  </div>
+
+  <!-- Row 3: Price Trends -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="card-title" style="display:flex;align-items:center;gap:12px">
+      Price Trend Over Time
+      <select class="ctrl-select" id="trend-select" onchange="updateTrendChart()">
+        <option value="__all__">— All top products —</option>
+      </select>
+    </div>
+    <div id="chart-price-trend" class="plotly-chart"></div>
+  </div>
+
+  <!-- Row 4: Negotiation Table -->
+  <div class="card">
+    <div class="card-title">Negotiation Recommendations (81 products)</div>
+    <div class="neg-filters">
+      <span class="filter-label">Filter:</span>
+      <span class="neg-badge strong active" onclick="toggleFilter(this,'STRONG')">&#9650; Strong Case</span>
+      <span class="neg-badge good active" onclick="toggleFilter(this,'GOOD')">&#9679; Good Case</span>
+      <span class="neg-badge monitor active" onclick="toggleFilter(this,'MONITOR')">&#9888; Monitor</span>
+      <span class="neg-badge opportunity active" onclick="toggleFilter(this,'OPPORTUNITY')">&#9679; Opportunity</span>
+      <span class="neg-badge positive active" onclick="toggleFilter(this,'POSITIVE')">&#10003; Positive</span>
+      <span class="neg-badge stable active" onclick="toggleFilter(this,'STABLE')">&#8212; Stable</span>
+      <input class="neg-search" id="neg-search" type="text" placeholder="Search product…" oninput="renderTable()">
+    </div>
+    <div class="neg-table-wrap">
+      <table id="neg-table">
+        <thead>
+          <tr>
+            <th onclick="sortTable('product')">Product <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('vol_growth')">Vol Growth % <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('price_change')">Price Δ % <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('total_spend')">Total Spend <span class="sort-icon">↕</span></th>
+            <th>First → Latest</th>
+            <th>Recommendation</th>
+          </tr>
+        </thead>
+        <tbody id="neg-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const RAW = {{ data|safe }};
+
+// ---- Colours ----
+const PALETTE = ['#4f8ef7','#6ee7b7','#f59e0b','#ef4444','#a78bfa','#f472b6','#34d399','#fb923c','#60a5fa','#e879f9'];
+const plotBg = '#1a1d27';
+const plotPaper = '#1a1d27';
+const gridColor = '#2d3148';
+const fontColor = '#94a3b8';
+const LAYOUT_BASE = {
+  paper_bgcolor: plotPaper, plot_bgcolor: plotBg,
+  font: { color: fontColor, family: 'Inter, system-ui, sans-serif', size: 12 },
+  margin: { t: 10, r: 16, b: 48, l: 60 },
+  xaxis: { gridcolor: gridColor, zerolinecolor: gridColor, tickfont: { size: 11 } },
+  yaxis: { gridcolor: gridColor, zerolinecolor: gridColor, tickfont: { size: 11 } },
+  legend: { bgcolor: 'transparent', font: { size: 11 } },
+  hoverlabel: { bgcolor: '#22263a', bordercolor: '#4f8ef7', font: { color: '#e2e8f0', size: 12 } },
+};
+const CONFIG = { responsive: true, displayModeBar: true, modeBarButtonsToRemove: ['select2d','lasso2d','autoScale2d'], displaylogo: false };
+
+// ---- KPIs ----
+const d = RAW;
+document.getElementById('kpi-spend').textContent = '€' + d.kpis.total_spend.toLocaleString('en-IE', { maximumFractionDigits: 0 });
+document.getElementById('kpi-products').textContent = d.kpis.unique_products;
+document.getElementById('kpi-invoices').textContent = d.kpis.unique_invoices;
+const avgMonthly = d.kpis.total_spend / d.monthly.length;
+document.getElementById('kpi-avg').textContent = '€' + Math.round(avgMonthly).toLocaleString('en-IE');
+document.getElementById('date-range-badge').textContent = d.kpis.date_range.replace('2024-02','Feb 2024').replace('2026-01','Jan 2026');
+
+// ---- Monthly Spend Chart ----
+(function() {
+  const months = d.monthly.map(m => m.date);
+  const totals = d.monthly.map(m => m.total);
+  const colors = totals.map((_, i) => i === totals.length - 1 ? '#6ee7b7' : '#4f8ef7');
+  Plotly.newPlot('chart-monthly', [{
+    type: 'bar', x: months, y: totals,
+    marker: { color: colors, opacity: 0.85 },
+    hovertemplate: '<b>%{x}</b><br>€%{y:,.2f}<extra></extra>',
+    text: totals.map(v => '€' + Math.round(v/1000) + 'K'),
+    textposition: 'outside', textfont: { size: 10, color: '#94a3b8' },
+  }], {
+    ...LAYOUT_BASE,
+    yaxis: { ...LAYOUT_BASE.yaxis, tickformat: '€,.0f', title: '' },
+    bargap: 0.3, height: 280,
+  }, CONFIG);
+})();
+
+// ---- Category Pie ----
+(function() {
+  const labels = d.categories.map(c => c.category);
+  const vals = d.categories.map(c => c.total);
+  Plotly.newPlot('chart-category', [{
+    type: 'pie', labels, values: vals,
+    hole: 0.45,
+    marker: { colors: PALETTE },
+    textinfo: 'percent', textfont: { size: 11 },
+    hovertemplate: '<b>%{label}</b><br>€%{value:,.2f}<br>%{percent}<extra></extra>',
+    pull: [0.04, 0, 0, 0, 0, 0, 0, 0, 0],
+  }], {
+    ...LAYOUT_BASE,
+    margin: { t: 10, r: 10, b: 10, l: 10 },
+    showlegend: true,
+    legend: { orientation: 'v', x: 1.0, y: 0.5, font: { size: 10 }, bgcolor: 'transparent' },
+    height: 280,
+  }, CONFIG);
+})();
+
+// ---- Top 20 Products ----
+(function() {
+  const prods = [...d.top_products].reverse();
+  const cats = prods.map(p => p.category);
+  const catList = [...new Set(d.top_products.map(p => p.category))];
+  const catColor = {};
+  catList.forEach((c, i) => catColor[c] = PALETTE[i % PALETTE.length]);
+
+  Plotly.newPlot('chart-top-products', [{
+    type: 'bar', orientation: 'h',
+    x: prods.map(p => p.total),
+    y: prods.map(p => p.product.length > 38 ? p.product.substring(0,38)+'…' : p.product),
+    marker: { color: prods.map(p => catColor[p.category]), opacity: 0.85 },
+    hovertext: prods.map(p => `<b>${p.product}</b><br>Category: ${p.category}<br>Total: €${p.total.toLocaleString('en-IE', {maximumFractionDigits:2})}`),
+    hoverinfo: 'text',
+    text: prods.map(p => '€' + p.total.toLocaleString('en-IE', { maximumFractionDigits: 0 })),
+    textposition: 'outside', textfont: { size: 10 },
+  }], {
+    ...LAYOUT_BASE,
+    xaxis: { ...LAYOUT_BASE.xaxis, tickformat: '€,.0f', title: '' },
+    yaxis: { ...LAYOUT_BASE.yaxis, tickfont: { size: 10.5 } },
+    margin: { t: 10, r: 100, b: 40, l: 280 },
+    height: 560,
+    bargap: 0.35,
+  }, CONFIG);
+})();
+
+// ---- Price Trend Chart ----
+const trendSelect = document.getElementById('trend-select');
+const trendProds = Object.keys(d.price_trends.products);
+trendProds.forEach(p => {
+  const opt = document.createElement('option');
+  opt.value = p; opt.textContent = p;
+  trendSelect.appendChild(opt);
+});
+
+function updateTrendChart() {
+  const sel = trendSelect.value;
+  const dates = d.price_trends.dates;
+  let traces;
+  if (sel === '__all__') {
+    traces = trendProds.map((p, i) => ({
+      type: 'scatter', mode: 'lines+markers',
+      name: p.length > 35 ? p.substring(0,35)+'…' : p,
+      x: dates, y: d.price_trends.products[p],
+      line: { color: PALETTE[i % PALETTE.length], width: 2 },
+      marker: { size: 6 },
+      connectgaps: true,
+      hovertemplate: `<b>${p}</b><br>%{x}<br>€%{y:.2f}/unit<extra></extra>`,
+    }));
+  } else {
+    traces = [{
+      type: 'scatter', mode: 'lines+markers',
+      name: sel,
+      x: dates, y: d.price_trends.products[sel],
+      line: { color: '#4f8ef7', width: 2.5 },
+      marker: { size: 8, color: '#4f8ef7' },
+      connectgaps: true,
+      fill: 'tozeroy', fillcolor: 'rgba(79,142,247,.12)',
+      hovertemplate: `<b>${sel}</b><br>%{x}<br>€%{y:.2f}/unit<extra></extra>`,
+    }];
+  }
+  Plotly.react('chart-price-trend', traces, {
+    ...LAYOUT_BASE,
+    yaxis: { ...LAYOUT_BASE.yaxis, tickprefix: '€', title: 'Unit Price (€)' },
+    height: 300,
+    legend: { orientation: 'h', y: -0.25, font: { size: 10 }, bgcolor: 'transparent' },
+  }, CONFIG);
+}
+updateTrendChart();
+
+// ---- Negotiation Table ----
+let activeFilters = new Set(['STRONG','GOOD','MONITOR','OPPORTUNITY','POSITIVE','STABLE']);
+let sortCol = 'vol_growth';
+let sortDir = -1;
+
+function recType(rec) {
+  if (rec.startsWith('STRONG')) return 'STRONG';
+  if (rec.startsWith('GOOD')) return 'GOOD';
+  if (rec.startsWith('POSITIVE')) return 'POSITIVE';
+  if (rec.startsWith('MONITOR')) return 'MONITOR';
+  if (rec.startsWith('OPPORTUNITY')) return 'OPPORTUNITY';
+  return 'STABLE';
+}
+
+function pillClass(type) {
+  const m = { STRONG:'strong', GOOD:'good', POSITIVE:'positive', MONITOR:'monitor', OPPORTUNITY:'opportunity', STABLE:'stable' };
+  return m[type] || 'stable';
+}
+function pillLabel(type) {
+  const m = { STRONG:'Strong Case', GOOD:'Good Case', POSITIVE:'Positive', MONITOR:'Monitor', OPPORTUNITY:'Opportunity', STABLE:'Stable' };
+  return m[type] || type;
+}
+
+function toggleFilter(el, type) {
+  el.classList.toggle('active');
+  if (activeFilters.has(type)) activeFilters.delete(type);
+  else activeFilters.add(type);
+  renderTable();
+}
+
+function sortTable(col) {
+  if (sortCol === col) sortDir *= -1;
+  else { sortCol = col; sortDir = -1; }
+  document.querySelectorAll('thead th').forEach(th => th.classList.remove('sorted'));
+  event.currentTarget.classList.add('sorted');
+  renderTable();
+}
+
+function renderTable() {
+  const search = document.getElementById('neg-search').value.toLowerCase();
+  let rows = d.negotiations.filter(r => {
+    const t = recType(r.recommendation);
+    if (!activeFilters.has(t)) return false;
+    if (search && !r.product.toLowerCase().includes(search) && !r.recommendation.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  rows.sort((a, b) => {
+    let av = a[sortCol], bv = b[sortCol];
+    if (typeof av === 'string') return sortDir * av.localeCompare(bv);
+    return sortDir * (av - bv);
+  });
+
+  const tbody = document.getElementById('neg-tbody');
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="no-results">No matching products</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const t = recType(r.recommendation);
+    const pc = r.price_change;
+    const vg = r.vol_growth;
+    const pcClass = pc > 5 ? 'delta-neg' : pc < -2 ? 'delta-pos' : 'delta-neutral';
+    const vgClass = vg > 50 ? 'delta-pos' : vg < 0 ? 'delta-neg' : 'delta-neutral';
+    const pcStr = (pc >= 0 ? '+' : '') + pc.toFixed(1) + '%';
+    const vgStr = (vg >= 0 ? '+' : '') + vg.toFixed(0) + '%';
+    return `<tr>
+      <td class="prod-name">${r.product}</td>
+      <td class="${vgClass}">${vgStr}</td>
+      <td class="${pcClass}">${pcStr}</td>
+      <td>€${r.total_spend.toLocaleString('en-IE',{maximumFractionDigits:0})}</td>
+      <td style="font-size:0.75rem;color:var(--muted);line-height:1.4">${r.first}<br>→ ${r.latest}</td>
+      <td class="rec"><span class="pill ${pillClass(t)}">${pillLabel(t)}</span><br>${r.recommendation.replace(/^[A-Z ]+: /,'')}</td>
+    </tr>`;
+  }).join('');
+}
+renderTable();
+</script>
+</body>
+</html>

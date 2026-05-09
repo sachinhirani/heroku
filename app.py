@@ -1,5 +1,7 @@
 from flask import Flask, render_template, request
 import joblib
+import json
+from dashboard_data import DASHBOARD_DATA
 
 app_flask = Flask(__name__)
 
@@ -28,5 +30,9 @@ def predict():
         val = 'Not Dibatic'
     
     return render_template ('result.html', value=val)
+@app_flask.route('/dashboard')
+def dashboard():
+    return render_template('dashboard.html', data=json.dumps(DASHBOARD_DATA))
+
 if __name__=='__main__':
     app_flask.run(debug=True)
